@@ -1,6 +1,8 @@
 const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
+const authRoutes = require('./routes/auth.routes');
+const entryRoutes = require('./routes/entry.routes');
 
 const app = express();
 
@@ -14,6 +16,9 @@ routes.get('/health', (req, res) => {
   res.json({ status: 'ok' });
 });
 
+routes.use('/auth', authRoutes);
+routes.use('/entries', entryRoutes);
+
 app.use('/api', routes);
 
 app.use((req, res, next) => {
@@ -23,13 +28,22 @@ app.use((req, res, next) => {
 });
 
 app.use((error, req, res, next) => {
-  const statusCode = Number.isInteger(error.statusCode)
-    ? error.statusCode
-    : Number.isInteger(error.status)
-      ? error.status
-      : 500;
+  if (res.headersSent) return next(error);
 
-  res.status(statusCode).json({ message: error.message || 'Internal Server Error' });
+  const candidate = error.statusCode ?? error.status;
+  const statusCode =
+    Number.isInteger(candidate) && candidate >= 400 && candidate <= 599 ? candidate : 500;
+
+  if (statusCode >= 500) console.error(error);
+
+  const body = {
+    message: statusCode >= 500 ? 'Internal Server Error' : error.message,
+  };
+  if (statusCode < 500 && error.errors) {
+    body.errors = error.errors;
+  }
+
+  res.status(statusCode).json(body);
 });
 
 module.exports = app;
