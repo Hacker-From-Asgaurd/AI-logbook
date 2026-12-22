@@ -76,14 +76,16 @@ const updateEntrySchema = z
     }
   });
 
-const listEntriesQuerySchema = z.object({
-  outcome: outcomeField.optional(),
-  tool: toolField.optional(),
-  tag: z.string().trim().toLowerCase().min(1).max(30).optional(),
-  q: z.string().trim().min(1).max(200).optional(),
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(50, 'Limit must be at most 50').default(10),
-});
+const listEntriesQuerySchema = z
+  .object({
+    outcome: outcomeField.optional(),
+    tool: toolField.optional(),
+    tag: z.string().trim().toLowerCase().min(1).max(30).optional(),
+    q: z.string().trim().min(1).max(200).optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(50, 'Limit must be at most 50').default(10),
+  })
+  .strict();
 
 module.exports = {
   createEntrySchema,
