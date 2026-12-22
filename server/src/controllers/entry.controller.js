@@ -37,10 +37,16 @@ const remove = asyncHandler(async (req, res) => {
   res.status(204).send();
 });
 
+const stats = asyncHandler(async (req, res) => {
+  const result = await entryService.getEntryStats(req.user.id);
+  res.status(200).json(result);
+});
+
 module.exports = {
   create,
   list,
   getById,
   update,
   remove,
+  stats,
 };

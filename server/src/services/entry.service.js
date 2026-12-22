@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Entry = require('../models/Entry');
 const ApiError = require('../utils/ApiError');
 
@@ -114,10 +115,116 @@ const deleteEntry = async (userId, id) => {
   if (!entry) throw new ApiError(404, 'Entry not found');
 };
 
+const round1 = (num) => Math.round(num * 10) / 10;
+const round2 = (num) => Math.round(num * 100) / 100;
+
+const getEntryStats = async (userId) => {
+  const [facetResult] = await Entry.aggregate([
+    { $match: { user: new mongoose.Types.ObjectId(userId) } },
+    {
+      $facet: {
+        totals: [
+          {
+            $group: {
+              _id: null,
+              total: { $sum: 1 },
+              totalBugs: { $sum: '$bugsFound' },
+              avgBugs: { $avg: '$bugsFound' },
+            },
+          },
+        ],
+        byOutcome: [
+          {
+            $group: {
+              _id: '$outcome',
+              count: { $sum: 1 },
+            },
+          },
+        ],
+        byTool: [
+          {
+            $group: {
+              _id: '$tool',
+              count: { $sum: 1 },
+              avgBugs: { $avg: '$bugsFound' },
+            },
+          },
+          { $sort: { count: -1, _id: 1 } },
+          {
+            $project: {
+              _id: 0,
+              tool: '$_id',
+              count: 1,
+              avgBugs: 1,
+            },
+          },
+        ],
+        topTags: [
+          { $unwind: '$tags' },
+          {
+            $group: {
+              _id: '$tags',
+              count: { $sum: 1 },
+            },
+          },
+          { $sort: { count: -1, _id: 1 } },
+          { $limit: 5 },
+          {
+            $project: {
+              _id: 0,
+              tag: '$_id',
+              count: 1,
+            },
+          },
+        ],
+      },
+    },
+  ]);
+
+  const totalsRow = facetResult?.totals?.[0];
+  const total = totalsRow ? totalsRow.total : 0;
+  const totalBugs = totalsRow ? totalsRow.totalBugs : 0;
+  const avgBugs = totalsRow && total > 0 ? round2(totalsRow.avgBugs) : 0;
+
+  const outcomeCounts = { accepted: 0, modified: 0, rejected: 0 };
+  for (const row of facetResult?.byOutcome || []) {
+    if (Object.prototype.hasOwnProperty.call(outcomeCounts, row._id)) {
+      outcomeCounts[row._id] = row.count;
+    }
+  }
+
+  const outcomes = {};
+  for (const key of ['accepted', 'modified', 'rejected']) {
+    const count = outcomeCounts[key];
+    outcomes[key] = {
+      count,
+      percent: total > 0 ? round1((count / total) * 100) : 0,
+    };
+  }
+
+  const byTool = (facetResult?.byTool || []).map((item) => ({
+    tool: item.tool,
+    count: item.count,
+    avgBugs: round2(item.avgBugs),
+  }));
+
+  const topTags = facetResult?.topTags || [];
+
+  return {
+    total,
+    totalBugs,
+    avgBugs,
+    outcomes,
+    byTool,
+    topTags,
+  };
+};
+
 module.exports = {
   createEntry,
   listEntries,
   getEntryById,
   updateEntry,
   deleteEntry,
+  getEntryStats,
 };

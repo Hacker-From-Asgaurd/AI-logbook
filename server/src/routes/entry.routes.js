@@ -13,6 +13,7 @@ router.use(auth);
 
 router.post('/', validate(createEntrySchema), controller.create);
 router.get('/', controller.list);
+router.get('/stats', controller.stats);
 router.get('/:id', controller.getById);
 router.patch('/:id', validate(updateEntrySchema), controller.update);
 router.delete('/:id', controller.remove);
